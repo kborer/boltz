@@ -72,7 +72,7 @@ def check_ligand_distance_geometry(
     }
 
 
-def check_ligand_stereochemistry(structure, constraints):
+def check_ligand_stereochemistry(structure, constraints, chiral_planar_tol=1e-3):
     coords = structure.coords["coords"]
     chiral_atom_constraints = constraints.chiral_atom_constraints
     stereo_bond_constraints = constraints.stereo_bond_constraints
@@ -84,7 +84,15 @@ def check_ligand_stereochemistry(structure, constraints):
     true_chiral_atom_orientations = true_chiral_atom_orientations[chiral_atom_ref_mask]
     chiral_atom_angles = compute_torsion_angles(coords, chiral_atom_index)
     expected_chiral_signs = np.where(true_chiral_atom_orientations, 1, -1)
-    chiral_atom_violations = np.sign(chiral_atom_angles) != expected_chiral_signs
+    abs_chiral_angles = np.abs(chiral_atom_angles)
+    non_planar = (
+        np.isfinite(chiral_atom_angles)
+        & (abs_chiral_angles > chiral_planar_tol)
+        & (abs_chiral_angles < np.pi - chiral_planar_tol)
+    )
+    chiral_atom_violations = (~non_planar) | (
+        np.sign(chiral_atom_angles) != expected_chiral_signs
+    )
 
     stereo_bond_index = stereo_bond_constraints["atom_idxs"].T
     true_stereo_bond_orientations = stereo_bond_constraints["is_e"]
